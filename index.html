@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Il Giro del Mondo delle 3 Befane</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/show.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <div id="screen"></div>
+      <canvas id="fx-snow" width="1920" height="1080"></canvas>
+      <canvas id="fx-confetti" width="1920" height="1080"></canvas>
+      <div id="wipe"><div class="wipe-blob"></div></div>
+    </div>
+  </div>
+
+  <!-- comandi del presentatore (compaiono muovendo il mouse in alto a destra) -->
+  <div id="host-bar">
+    <button data-act="help" title="Aiuto (H)">❔</button>
+    <button data-act="mute" title="Audio effetti (M)">🔊</button>
+    <button data-act="full" title="Schermo intero (F)">⛶</button>
+  </div>
+  <div id="help" class="hidden"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/worldmap.js"></script>
+  <script src="js/befane.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/show.js"></script>
+  <script>App.boot();</script>
+</body>
+</html>
