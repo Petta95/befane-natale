@@ -109,7 +109,7 @@
     }
     function next() {
       stop();
-      if (st.i < N - 1) { st.i++; persist(); FX.sfx.whoosh(); $('.flip', root).classList.remove('spin', 'show'); render(); }
+      if (st.i < N - 1) { st.i++; persist(); FX.sfx.whoosh(); render(); }
       else finish();
     }
     function finish() {
@@ -121,16 +121,25 @@
       });
     }
 
+    let shownI = -1;
     function render() {
       const b = G.brani[st.i], rev = st.rev[st.i];
       $('.n', root).textContent = st.i + 1;
       $('.lbl', root).textContent = rev ? b.emoji : '?';
       $('.record-label', root).classList.toggle('rev', rev);
       const fl = $('.flip', root);
-      fl.classList.toggle('show', rev);
-      $('.back .t', root).textContent = b.titolo;
-      $('.back .a', root).textContent = b.artista;
-      $('.back .nota', root).textContent = b.nota ? '(' + b.nota + ')' : '';
+      if (shownI !== st.i) {
+        // cambio brano: la carta si gira subito, senza animazione, così il brano seguente non si intravede
+        fl.style.transition = 'none';
+        fl.classList.remove('spin');
+        fl.classList.toggle('show', rev);
+        void fl.offsetWidth;
+        fl.style.transition = '';
+        shownI = st.i;
+      } else fl.classList.toggle('show', rev);
+      $('.back .t', root).textContent = rev ? b.titolo : '';
+      $('.back .a', root).textContent = rev ? b.artista : '';
+      $('.back .nota', root).textContent = rev && b.nota ? '(' + b.nota + ')' : '';
       const [t, a] = st.pts[st.i];
       $('.g1-controls', root).innerHTML = rev ? `
           <button class="btn btn-toggle ${t ? 'on' : ''}" data-a="t">${t ? '✅' : '⬜'} Titolo <small>+1</small></button>
@@ -324,7 +333,7 @@
         <aside class="g3-side">
           <h3>📍 Le città</h3>
           <div class="chips"></div>
-          <div class="g3-help">Clicca una città e poi la cartolina<br>(oppure trascinala) · 🔍 per ingrandire</div>
+          <div class="g3-help">Clicca una cartolina per ingrandirla<br>e trascinaci sopra la città</div>
           <button class="btn btn-big btn-go" data-a="verify">✅ Verifica</button>
           <div class="g3-score hidden">Giuste: <b></b> / ${N}</div>
         </aside>
@@ -357,6 +366,7 @@
       v.textContent = st.checked ? '🏁 Risultato' : '✅ Verifica';
       $('.g3-score', root).classList.toggle('hidden', !st.checked);
       $('.g3-score b', root).textContent = score();
+      if (lb !== null) renderLB();
     }
     function assign(i, city) {
       if (st.checked) return;
@@ -366,21 +376,23 @@
       selCity = null; selCard = null;
       persist(); FX.sfx.pop(); render();
       const el = $(`.pc[data-i="${i}"]`, root); el && el.classList.add('stamped');
+      const ls = lb === i && $('.lb-slot', root); ls && ls.classList.add('stamped');
     }
     function verify() {
       if (st.checked) return finish();
       if (!st.assign.every(Boolean) && !confirm('Mancano alcune città. Verificare lo stesso?')) return;
+      closeLB();
       st.checked = true; persist();
       FX.sfx.drumroll(1.4);
-      const cards = () => $$('.pc', root);
       $$('.pc', root).forEach(c => c.classList.add('pre'));
-      F.forEach((f, i) => setTimeout(() => {
+      // tutte le cartoline si girano insieme
+      setTimeout(() => {
         render();
-        cards().forEach((c, j) => { if (j > i) c.classList.add('pre'); });
-        const c = cards()[i]; c.classList.add('flipin');
-        if (st.assign[i] === f.citta) FX.sfx.correct(); else FX.sfx.wrong();
-        if (i === N - 1) setTimeout(finish, 1800);
-      }, 1500 + i * 650));
+        $$('.pc', root).forEach(c => c.classList.add('flipin'));
+        const p = score();
+        if (p >= G.sogliaVittoria) { FX.sfx.correct(); FX.confetti({ n: 160 }); } else FX.sfx.wrong();
+        setTimeout(finish, 3500);
+      }, 1500);
     }
     function finish() {
       const p = score(), win = p >= G.sogliaVittoria;
@@ -390,20 +402,55 @@
         onRetry: () => { st = blank(); persist(); render(); }
       });
     }
-    function openLB(i) {
-      lb = i; const f = F[i], box = $('.lightbox', root);
-      box.innerHTML = `<div class="lb-card" style="--sc:${stampColors[i]}">
-          <img src="${encodeURI(f.file)}" alt="">
-          <div class="pc-num big">${i + 1}</div>
-          ${st.checked ? `<div class="lb-cap"><b>${esc(f.citta)}</b> · ${esc(f.indizio)}</div>` : ''}
-          <div class="lb-nav"><span>←</span> ${i + 1} / ${N} <span>→</span></div>
+    // Zoom: foto grande a sinistra, elenco città a destra (trascina o clicca per assegnare)
+    function renderLB(anim) {
+      const i = lb, f = F[i], c = st.assign[i], box = $('.lightbox', root);
+      let res = '';
+      if (st.checked) res = c === f.citta ? 'ok' : 'ko';
+      box.innerHTML = `<div class="lb-wrap">
+          <div class="lb-main">
+            <div class="lb-card ${anim ? 'anim' : ''} ${res}" style="--sc:${stampColors[i]}">
+              <img src="${encodeURI(f.file)}" alt="">
+              <div class="pc-num big">${i + 1}</div>
+              <div class="lb-slot">${c ? `<b>${esc(c)}</b>${st.checked ? '' : '<span class="lb-x" title="Togli">✕</span>'}`
+                : (st.checked ? '<em>nessuna città</em>' : '<em>trascina qui la città</em>')}
+                ${res === 'ok' ? '<span class="lb-res">✓</span>' : ''}${res === 'ko' ? `<span class="lb-res">✗ era <b>${esc(f.citta)}</b></span>` : ''}</div>
+              ${st.checked ? `<div class="lb-cap">${esc(f.indizio)}</div>` : ''}
+            </div>
+            <div class="lb-nav"><span data-n="-1">←</span> ${i + 1} / ${N} <span data-n="1">→</span></div>
+          </div>
+          <aside class="lb-side">
+            <h3>📍 Le città</h3>
+            <div class="chips">${cities.map(x => {
+              const at = st.assign.indexOf(x);
+              return `<button class="chip ${at >= 0 ? 'used' : ''} ${at === i ? 'here' : ''}" data-c="${esc(x)}" draggable="${!st.checked}">
+                <span>${esc(x)}</span>${at >= 0 ? `<small>${at === i ? 'questa' : 'n° ' + (at + 1)}</small>` : ''}</button>`;
+            }).join('')}</div>
+            <div class="g3-help">Trascina una città sulla foto (o cliccala)<br>← → per cambiare cartolina</div>
+            <button class="btn btn-soft lb-close" data-a="close">✕ Chiudi</button>
+          </aside>
         </div>`;
-      box.classList.remove('hidden'); FX.sfx.pop();
+    }
+    function openLB(i) {
+      const first = lb === null;
+      lb = i; renderLB(first);
+      $('.lightbox', root).classList.remove('hidden'); FX.sfx.pop();
     }
     const closeLB = () => { lb = null; $('.lightbox', root).classList.add('hidden'); };
 
     root.addEventListener('click', e => {
-      if (e.target.closest('.lightbox')) { const n = e.target.closest('.lb-nav span'); if (n) { openLB((lb + (n.textContent === '→' ? 1 : N - 1)) % N); return; } return closeLB(); }
+      if (e.target.closest('.lightbox')) {
+        const n = e.target.closest('[data-n]'); if (n) return openLB((lb + N + +n.dataset.n) % N);
+        if (e.target.closest('.lb-x')) { st.assign[lb] = null; persist(); FX.sfx.click(); return render(); }
+        const lc = e.target.closest('.chip');
+        if (lc) {
+          if (st.checked) return;
+          if (st.assign[lb] === lc.dataset.c) { st.assign[lb] = null; persist(); FX.sfx.click(); return render(); }
+          return assign(lb, lc.dataset.c);
+        }
+        if (e.target.closest('[data-a="close"]') || e.target.classList.contains('lightbox') || e.target.classList.contains('lb-wrap')) closeLB();
+        return;
+      }
       const z = e.target.closest('[data-z]'); if (z) return openLB(+z.dataset.z);
       const x = e.target.closest('[data-x]'); if (x) { st.assign[+x.dataset.x] = null; persist(); FX.sfx.click(); return render(); }
       if (e.target.closest('[data-a="verify"]')) return verify();
@@ -416,24 +463,24 @@
       const pc = e.target.closest('.pc');
       if (pc) {
         const i = +pc.dataset.i;
-        if (st.checked) return openLB(i);
-        if (selCity) return assign(i, selCity);
-        selCard = selCard === i ? null : i; FX.sfx.select(); render();
+        if (!st.checked && selCity) return assign(i, selCity);
+        return openLB(i);
       }
     });
-    root.addEventListener('dblclick', e => { const pc = e.target.closest('.pc'); if (pc) openLB(+pc.dataset.i); });
     // drag & drop
     root.addEventListener('dragstart', e => {
       const ch = e.target.closest('.chip, [data-drag]'); if (!ch || st.checked) return;
       e.dataTransfer.setData('text/plain', ch.dataset.c || ch.dataset.drag);
       e.dataTransfer.effectAllowed = 'move';
     });
-    root.addEventListener('dragover', e => { const pc = e.target.closest('.pc'); if (pc) { e.preventDefault(); $$('.pc.over', root).forEach(p => p !== pc && p.classList.remove('over')); pc.classList.add('over'); } });
-    root.addEventListener('dragleave', e => { const pc = e.target.closest('.pc'); if (pc && !pc.contains(e.relatedTarget)) pc.classList.remove('over'); });
+    const target = e => e.target.closest('.pc, .lb-card');
+    root.addEventListener('dragover', e => { const pc = target(e); if (pc) { e.preventDefault(); $$('.over', root).forEach(p => p !== pc && p.classList.remove('over')); pc.classList.add('over'); } });
+    root.addEventListener('dragleave', e => { const pc = target(e); if (pc && !pc.contains(e.relatedTarget)) pc.classList.remove('over'); });
     root.addEventListener('drop', e => {
-      const pc = e.target.closest('.pc'); if (!pc) return;
+      const pc = target(e); if (!pc) return;
       e.preventDefault(); pc.classList.remove('over');
-      const c = e.dataTransfer.getData('text/plain'); if (c) assign(+pc.dataset.i, c);
+      const c = e.dataTransfer.getData('text/plain'); if (!c) return;
+      assign(pc.classList.contains('lb-card') ? lb : +pc.dataset.i, c);
     });
     render();
     return {

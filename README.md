@@ -30,7 +30,7 @@ Dopo ogni gioco le befane volano sulla mappa verso la tappa successiva. Il Brasi
 - **→ / Invio**: avanti · **Spazio**: play/pausa · **F**: schermo intero · **M**: effetti sonori on/off
 - **Canzoni**: Spazio play/stop (il brano suona intero, lo fermi tu) · R rivela · T titolo · A artista (clic sul tabellone per saltare a un brano)
 - **Trivial**: A B C D = risposta data dalle befane
-- **Mercatini**: clic su città poi cartolina (o trascina) · 🔍 ingrandisci · V verifica
+- **Mercatini**: clic su una cartolina per lo zoom, poi trascina (o clicca) la città dall'elenco a destra · ← → cartolina precedente/successiva · Esc chiude · V verifica (tutte insieme)
 - **Presentazione**: ← → cambia slide · Spazio pausa
 
 I progressi e i punteggi restano salvati anche se ricarichi la pagina.
